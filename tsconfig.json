@@ -1,0 +1,65 @@
+# Hila Grinspan Sharoni — Clinic Website
+
+Bilingual (Hebrew default / English) lead-generation website for a biotechnology-based skincare clinic. Next.js (App Router) + TypeScript + Tailwind CSS. No payments, no cart, no third-party SaaS, no AI integrations — every call to action opens WhatsApp with a prefilled message.
+
+## Getting started
+
+```bash
+npm install
+npm run dev
+```
+
+Visit `http://localhost:3000` — you'll be redirected to `/he` (default) or `/en` based on your browser language / a saved cookie.
+
+## Before going live
+
+1. **Add real photography** — see `public/images/README.md` for the exact filenames expected.
+2. **Set the real WhatsApp number** in `lib/constants.ts` (`CLINIC_WHATSAPP_NUMBER`), in international format, digits only.
+3. **Set the real contact email and city** in `lib/constants.ts`.
+4. **Set the real production domain** in `lib/constants.ts` (`SITE_URL`) — used for hreflang tags and the sitemap.
+5. **Decide on email delivery for the assessment form — see below. This is the one open decision the brief asked to be confirmed before building.**
+
+## ⚠️ One open decision: sending the assessment form to your inbox
+
+The brief asks for a structured email to be sent to the clinic inbox after every skin-assessment submission, and separately states that any external service must be flagged, with free alternatives, before being wired in.
+
+Sending email from a server always requires *some* outside service — there's no way around that technically — so nothing has been silently connected. Right now, `app/api/assessment/route.ts` formats every submission into the required structured sections (personal details / skin concerns / medical background / notes) and logs it to the server console, so the form works end-to-end without a hidden dependency.
+
+Two free, no-lock-in options once you're ready:
+
+- **Option A — your own inbox via SMTP (fully free, no third party):** use `nodemailer` with a Gmail/Outlook app password. You keep full ownership of the mailbox.
+- **Option B — a transactional email API's free tier (e.g. Resend, Brevo):** a few minutes to set up, better deliverability, but does route through an external provider (free-tier sending limits apply).
+
+Tell me which you'd like and it will be wired in — no other part of the site depends on this choice.
+
+## Project structure
+
+```
+app/
+  [locale]/            # he / en routed pages (layout sets <html lang dir>)
+    page.tsx            # Home
+    about/page.tsx
+    treatments/page.tsx
+    products/page.tsx
+    assessment/page.tsx
+    thank-you/page.tsx
+    contact/page.tsx
+  api/assessment/route.ts   # form submission handler (see note above)
+  sitemap.ts / robots.ts    # SEO, with hreflang alternates
+components/               # reusable UI: Header, Footer, cards, WhatsApp CTA, form
+data/                     # treatments.ts, products.ts — structural catalog data
+dictionaries/             # he.json, en.json — ALL UI copy lives here, nothing hardcoded
+lib/                      # i18n config, dictionary loader, WhatsApp link builder, constants
+middleware.ts             # locale detection + persistence (cookie) + redirects
+```
+
+## Internationalization
+
+- Hebrew is the default locale and is served at `/he` with `dir="rtl"`; English is served at `/en` with `dir="ltr"`. Both are set on `<html>` in `app/[locale]/layout.tsx`, so the entire layout mirrors automatically via Tailwind's logical-property-friendly utilities.
+- All copy lives in `dictionaries/he.json` and `dictionaries/en.json` — no page or component hardcodes text.
+- The language switcher in the header persists the choice in a `NEXT_LOCALE` cookie for one year and preserves the current page when switching.
+- `app/sitemap.ts` and each page's `generateMetadata` emit `hreflang` alternates for `he`, `en`, and `x-default`.
+
+## WhatsApp integration
+
+`lib/whatsapp.ts` builds `wa.me` links with page-specific, bilingual prefilled messages (treatment inquiry, product purchase, general inquiry, post-assessment follow-up). No booking system, no backend call — it's a plain link that opens WhatsApp on mobile or WhatsApp Web on desktop.

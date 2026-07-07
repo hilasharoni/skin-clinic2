@@ -1,0 +1,49 @@
+import { NextRequest, NextResponse } from "next/server";
+import { defaultLocale, isLocale, locales } from "./lib/i18n-config";
+
+const LOCALE_COOKIE = "NEXT_LOCALE";
+
+function detectLocaleFromHeader(acceptLanguage: string | null) {
+  if (!acceptLanguage) return defaultLocale;
+  const preferred = acceptLanguage
+    .split(",")
+    .map((part) => part.split(";")[0].trim().slice(0, 2));
+  const match = preferred.find((lang) => isLocale(lang));
+  return match ?? defaultLocale;
+}
+
+export function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  const pathnameHasLocale = locales.some(
+    (locale) => pathname === `/${locale}` || pathname.startsWith(`/${locale}/`)
+  );
+  if (pathnameHasLocale) return NextResponse.next();
+
+  // Skip static assets and API routes.
+  if (
+    pathname.startsWith("/api") ||
+    pathname.startsWith("/_next") ||
+    pathname.includes(".")
+  ) {
+    return NextResponse.next();
+  }
+
+  // Persistent language selection: prefer the cookie, then browser language,
+  // then the Hebrew default.
+  const cookieLocale = request.cookies.get(LOCALE_COOKIE)?.value;
+  const locale =
+    cookieLocale && isLocale(cookieLocale)
+      ? cookieLocale
+      : detectLocaleFromHeader(request.headers.get("accept-language"));
+
+  const url = request.nextUrl.clone();
+  url.pathname = `/${locale}${pathname === "/" ? "" : pathname}`;
+  const response = NextResponse.redirect(url);
+  response.cookies.set(LOCALE_COOKIE, locale, { maxAge: 60 * 60 * 24 * 365 });
+  return response;
+}
+
+export const config = {
+  matcher: ["/((?!_next|api|.*\\..*).*)"],
+};
